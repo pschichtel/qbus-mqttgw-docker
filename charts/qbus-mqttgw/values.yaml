@@ -27,7 +27,8 @@ mqtt:
     password: password
 
 gateway:
-  # Gateway id reported to MQTT. Must be unique per broker.
+  # Gateway id, also the MQTT topic prefix (cloudapp/<serial>/...). Keep the default:
+  # Qbus' integrations (e.g. Home Assistant via qbusmqttapi) expect QBUSMQTTGW.
   serial: QBUSMQTTGW
   # Timezone (TZ), e.g. Europe/Brussels. Empty means UTC.
   timezone: ""

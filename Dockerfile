@@ -35,9 +35,8 @@ else
   exit 1
 fi
 cp -r "${src}/fw" "${out}/fw"
-# upstream script has CRLF line endings, which breaks the shebang
-sed 's/\r$//' "${src}/puttftp" > "${out}/puttftp"
-chmod 0755 "${out}/qbusMqttGw" "${out}/puttftp"
+# upstream's puttftp is replaced by puttftp.sh (see there)
+chmod 0755 "${out}/qbusMqttGw"
 chmod -R a+rX,go-w "${out}"
 EOF
 
@@ -72,7 +71,7 @@ FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91
 ARG QBUS_MQTTGW_COMMIT
 
 # libcrypt1/libstdc++6: linked by the gateway binary
-# bash, tftp-hpa: used by puttftp for firmware uploads to controllers
+# bash, tftp-hpa: used by puttftp.sh for firmware uploads to controllers
 # iproute2, net-tools, iputils-ping, unzip, wget, ca-certificates: shelled out to by the gateway
 RUN <<EOF
 set -eu
@@ -96,6 +95,7 @@ EOF
 
 COPY --from=upstream /out/ /
 COPY --from=shim --chmod=0644 /discovery-unicast.so /opt/qbus/discovery-unicast.so
+COPY --chmod=0755 puttftp.sh /opt/qbus/puttftp
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/qbus-mqttgw
 COPY --chmod=0755 healthcheck.sh /usr/local/bin/qbus-mqttgw-healthcheck
 
