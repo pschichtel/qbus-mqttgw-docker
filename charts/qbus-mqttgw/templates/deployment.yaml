@@ -21,7 +21,9 @@ spec:
       {{- end }}
       {{- with $annotations }}
       annotations:
-        {{- toYaml . | nindent 8 }}
+        {{- range $key, $value := . }}
+        {{ $key }}: {{ $value | toString | quote }}
+        {{- end }}
       {{- end }}
       labels:
         {{- include "qbus-mqttgw.labels" . | nindent 8 }}
@@ -79,6 +81,15 @@ spec:
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+          # checks that the gateway's local CLI still answers (see healthcheck.sh in the image)
+          livenessProbe:
+            exec:
+              command:
+                - /usr/local/bin/qbus-mqttgw-healthcheck
+            initialDelaySeconds: 10
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

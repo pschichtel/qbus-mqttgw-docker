@@ -72,6 +72,7 @@ EOF
 
 COPY --from=upstream /out/ /
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/qbus-mqttgw
+COPY --chmod=0755 healthcheck.sh /usr/local/bin/qbus-mqttgw-healthcheck
 
 LABEL org.opencontainers.image.title="qbus-mqttgw" \
       org.opencontainers.image.description="Qbus MQTT gateway (unofficial container image)" \
