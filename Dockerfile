@@ -1,0 +1,83 @@
+# syntax=docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+
+# Upstream commit of https://github.com/Qbus-iot/qbus-mqttgw that is packaged.
+# Updated automatically by Renovate (see renovate.json).
+# renovate: datasource=git-refs packageName=https://github.com/Qbus-iot/qbus-mqttgw branch=main
+ARG QBUS_MQTTGW_COMMIT=53548086bb55f1a62f23104c15d2a3a9667795a9
+
+# ---------------------------------------------------------------------------
+# Fetch upstream at the pinned commit and pick the binary for the target arch.
+# Runs on the build platform, no emulation needed.
+# ---------------------------------------------------------------------------
+FROM --platform=$BUILDPLATFORM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS upstream
+ARG QBUS_MQTTGW_COMMIT
+ARG TARGETARCH
+ADD --keep-git-dir=false https://github.com/Qbus-iot/qbus-mqttgw.git#${QBUS_MQTTGW_COMMIT} /src
+RUN <<EOF
+set -eu
+case "${TARGETARCH}" in
+  amd64) arch=x64 ;;
+  386)   arch=x86 ;;
+  arm)   arch=arm ;;
+  arm64) arch=arm64 ;;
+  *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;;
+esac
+src=/src/qbusMqtt
+out=/out/opt/qbus
+mkdir -p "${out}"
+# main branch ships tarballs, beta branch ships plain binaries; support both.
+if [ -f "${src}/qbusMqttGw/qbusMqttGw-${arch}/qbusMqttGw" ]; then
+  cp "${src}/qbusMqttGw/qbusMqttGw-${arch}/qbusMqttGw" "${out}/qbusMqttGw"
+elif [ -f "${src}/qbusMqttGw/qbusMqttGw-${arch}.tar" ]; then
+  tar -xf "${src}/qbusMqttGw/qbusMqttGw-${arch}.tar" -C "${out}" qbusMqttGw
+else
+  echo "upstream commit ${QBUS_MQTTGW_COMMIT} has no binary for ${arch} (${TARGETARCH})" >&2
+  exit 1
+fi
+cp -r "${src}/fw" "${out}/fw"
+# upstream script has CRLF line endings, which breaks the shebang
+sed 's/\r$//' "${src}/puttftp" > "${out}/puttftp"
+chmod 0755 "${out}/qbusMqttGw" "${out}/puttftp"
+chmod -R a+rX,go-w "${out}"
+EOF
+
+# ---------------------------------------------------------------------------
+# Runtime image
+# ---------------------------------------------------------------------------
+FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+ARG QBUS_MQTTGW_COMMIT
+
+# libcrypt1/libstdc++6: linked by the gateway binary
+# bash, tftp-hpa: used by puttftp for firmware uploads to controllers
+# iproute2, net-tools, iputils-ping, unzip, wget, ca-certificates: shelled out to by the gateway
+RUN <<EOF
+set -eu
+apt-get update
+apt-get install -y --no-install-recommends \
+  ca-certificates \
+  iproute2 \
+  iputils-ping \
+  libcrypt1 \
+  libstdc++6 \
+  net-tools \
+  tftp-hpa \
+  unzip \
+  wget
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
+useradd --system --uid 10001 --user-group --home-dir /data --no-create-home --shell /usr/sbin/nologin qbus
+install -d -o 10001 -g 10001 -m 0750 /data
+# the gateway hardcodes /ubieroot (config backups); keep it on the data volume
+ln -s /data/ubieroot /ubieroot
+EOF
+
+COPY --from=upstream /out/ /
+COPY --chmod=0755 entrypoint.sh /usr/local/bin/qbus-mqttgw
+
+LABEL org.opencontainers.image.title="qbus-mqttgw" \
+      org.opencontainers.image.description="Qbus MQTT gateway (unofficial container image)" \
+      io.qbus.mqttgw.upstream.source="https://github.com/Qbus-iot/qbus-mqttgw" \
+      io.qbus.mqttgw.upstream.revision="${QBUS_MQTTGW_COMMIT}"
+
+USER 10001:10001
+WORKDIR /data
+ENTRYPOINT ["/usr/local/bin/qbus-mqttgw"]

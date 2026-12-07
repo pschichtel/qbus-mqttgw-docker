@@ -1,0 +1,83 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  # Upstream main ships arm (armhf), x86 and x64 binaries. If you switch to a branch
+  # that also ships arm64 (e.g. upstream "beta"), add linux/arm64 here.
+  PLATFORMS: linux/amd64,linux/386,linux/arm/v7
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Determine image name and upstream commit
+        id: info
+        run: |
+          commit="$(sed -n 's/^ARG QBUS_MQTTGW_COMMIT=\([0-9a-f]\{40\}\)$/\1/p' Dockerfile)"
+          if [ -z "${commit}" ]; then
+            echo "could not determine QBUS_MQTTGW_COMMIT from Dockerfile" >&2
+            exit 1
+          fi
+          echo "upstream-commit=${commit}" >> "$GITHUB_OUTPUT"
+          echo "upstream-short=${commit::7}" >> "$GITHUB_OUTPUT"
+          echo "image=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.info.outputs.image }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ steps.info.outputs.upstream-short }},enable={{is_default_branch}}
+            type=sha,prefix=${{ steps.info.outputs.upstream-short }}-,enable={{is_default_branch}}
+            type=ref,event=pr
+          labels: |
+            org.opencontainers.image.title=qbus-mqttgw
+            org.opencontainers.image.description=Qbus MQTT gateway (unofficial container image)
+            org.opencontainers.image.version=${{ steps.info.outputs.upstream-short }}
+            io.qbus.mqttgw.upstream.source=https://github.com/Qbus-iot/qbus-mqttgw
+            io.qbus.mqttgw.upstream.revision=${{ steps.info.outputs.upstream-commit }}
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ env.PLATFORMS }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

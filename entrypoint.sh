@@ -1,0 +1,40 @@
+#!/bin/bash
+# Prepares the storage directory and starts the Qbus MQTT gateway in the foreground.
+#
+# Configuration is read from environment variables (gflags FLAGS_<name> convention):
+#   FLAGS_mqttbroker    MQTT broker URL, e.g. tcp://mosquitto:1883 (required)
+#   FLAGS_mqttuser      MQTT username
+#   FLAGS_mqttpassword  MQTT password
+#   FLAGS_serial        gateway serial/id (default: QBUSMQTTGW)
+# Any extra arguments are passed on to qbusMqttGw unchanged.
+set -euo pipefail
+
+storage=/data
+
+if [[ ! -w "${storage}" ]]; then
+  echo "error: ${storage} is not writable by uid $(id -u) gid $(id -g)" >&2
+  exit 1
+fi
+
+if [[ -z "${FLAGS_mqttbroker:-}" ]] && [[ " $* " != *mqttbroker* ]]; then
+  echo "error: no MQTT broker configured, set FLAGS_mqttbroker (e.g. tcp://mosquitto:1883)" >&2
+  exit 1
+fi
+
+# config backups (/ubieroot is a symlink into the data volume)
+mkdir -p "${storage}/ubieroot"
+
+# The gateway expects firmware in <storagedir>/fw. Always use the firmware shipped
+# with this image so that image updates also update the firmware files.
+if [[ -e "${storage}/fw" && ! -L "${storage}/fw" ]]; then
+  rm -rf "${storage}/fw"
+fi
+ln -sfn /opt/qbus/fw "${storage}/fw"
+
+exec /opt/qbus/qbusMqttGw \
+  -storagedir="${storage}" \
+  -logtostderr=true \
+  -logbuflevel=-1 \
+  -serial=QBUSMQTTGW \
+  -tryfromenv=serial,mqttbroker,mqttuser,mqttpassword \
+  "$@"
