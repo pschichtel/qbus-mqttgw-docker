@@ -11,6 +11,7 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
+  IMAGE_NAME: qbus-mqttgw
   # Upstream main ships arm (armhf), x86 and x64 binaries. If you switch to a branch
   # that also ships arm64 (e.g. upstream "beta"), add linux/arm64 here.
   PLATFORMS: linux/amd64,linux/386,linux/arm/v7
@@ -45,7 +46,7 @@ jobs:
           echo "upstream-short=${commit::7}" >> "$GITHUB_OUTPUT"
           # immutable version: <upstream commit>-<commit of this repository>
           echo "version=${commit::7}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          echo "image=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "image=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -123,7 +124,7 @@ jobs:
           echo "version=${base}.$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
           echo "app-version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
           echo "repository=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/charts" >> "$GITHUB_OUTPUT"
-          sed -i "s|^  repository: ghcr.io/OWNER/REPO$|  repository: ${IMAGE}|" "${CHART_DIR}/values.yaml"
+          sed -i "s|^  repository: .*$|  repository: ${IMAGE}|" "${CHART_DIR}/values.yaml"
           grep -q "^  repository: ${IMAGE}$" "${CHART_DIR}/values.yaml"
 
       - name: Lint chart

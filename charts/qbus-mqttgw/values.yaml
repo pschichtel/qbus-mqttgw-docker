@@ -1,8 +1,8 @@
 # Default values for qbus-mqttgw.
 
 image:
-  # Set to the published image by CI when the chart is packaged.
-  repository: ghcr.io/OWNER/REPO
+  # Set to the image published alongside the chart by CI when the chart is packaged.
+  repository: ghcr.io/pschichtel/qbus-mqttgw
   pullPolicy: IfNotPresent
   # Overrides the image tag. Defaults to the chart appVersion.
   tag: ""

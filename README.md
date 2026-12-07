@@ -47,7 +47,7 @@ hardcoded `/ubieroot` (config backups) points to `/data/ubieroot`.
 The chart is published as an OCI artifact next to the image:
 
 ```sh
-helm install qbus-mqttgw oci://ghcr.io/OWNER/charts/qbus-mqttgw \
+helm install qbus-mqttgw oci://ghcr.io/pschichtel/charts/qbus-mqttgw \
   --namespace qbus --create-namespace \
   --set mqtt.broker=tcp://mosquitto.mqtt.svc.cluster.local:1883 \
   --set mqtt.existingSecret=qbus-mqtt-credentials
@@ -71,7 +71,7 @@ See [`charts/qbus-mqttgw/values.yaml`](charts/qbus-mqttgw/values.yaml) for all o
 docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
   --tmpfs /tmp -v qbus-data:/data \
   -e FLAGS_mqttbroker=tcp://192.168.1.10:1883 -e FLAGS_mqttuser=qbus -e FLAGS_mqttpassword=secret \
-  ghcr.io/OWNER/REPO:latest
+  ghcr.io/pschichtel/qbus-mqttgw:latest
 ```
 
 ## Following upstream `beta` instead
