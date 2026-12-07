@@ -1,0 +1,43 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:recommended',
+    'docker:pinDigests',
+    'helpers:pinGitHubActionDigests',
+  ],
+  customManagers: [
+    {
+      // Dockerfile: ARG QBUS_MQTTGW_COMMIT, preceded by a "# renovate:" comment naming the upstream branch
+      customType: 'regex',
+      description: 'Track the latest commit of the upstream qbus-mqttgw repository',
+      managerFilePatterns: ['/(^|/)Dockerfile$/'],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>git-refs) packageName=(?<packageName>\\S+) branch=(?<currentValue>\\S+)\\s+ARG QBUS_MQTTGW_COMMIT=(?<currentDigest>[0-9a-f]{40})',
+      ],
+      depNameTemplate: 'qbus-mqttgw',
+    },
+    {
+      // workflows: env variables preceded by a "# renovate:" comment, e.g. HELM_VERSION
+      customType: 'regex',
+      description: 'Tool versions annotated with renovate comments in workflows',
+      managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+[A-Z_]+: (?<currentValue>\\S+)',
+      ],
+    },
+  ],
+  packageRules: [
+    {
+      description: 'Upstream binary updates: merge automatically once the build passes',
+      matchDepNames: ['qbus-mqttgw'],
+      commitMessageTopic: 'upstream qbus-mqttgw',
+      automerge: true,
+    },
+    {
+      description: 'Base image digest refreshes (security updates): merge automatically once the build passes',
+      matchDatasources: ['docker'],
+      matchUpdateTypes: ['digest', 'pinDigest'],
+      automerge: true,
+    },
+  ],
+}

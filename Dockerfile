@@ -1,7 +1,7 @@
 # syntax=docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # Upstream commit of https://github.com/Qbus-iot/qbus-mqttgw that is packaged.
-# Updated automatically by Renovate (see renovate.json).
+# Updated automatically by Renovate (see renovate.json5).
 # renovate: datasource=git-refs packageName=https://github.com/Qbus-iot/qbus-mqttgw branch=main
 ARG QBUS_MQTTGW_COMMIT=53548086bb55f1a62f23104c15d2a3a9667795a9
 
