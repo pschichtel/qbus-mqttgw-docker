@@ -78,3 +78,20 @@ Name of the PersistentVolumeClaim
 {{- define "qbus-mqttgw.claimName" -}}
 {{- .Values.persistence.existingClaim | default (include "qbus-mqttgw.fullname" .) }}
 {{- end }}
+
+{{/*
+TCP port of the MQTT broker: networkPolicy.mqtt.port, else the port in mqtt.broker,
+else the scheme default (8883 for ssl://, 1883 otherwise)
+*/}}
+{{- define "qbus-mqttgw.mqttPort" -}}
+{{- $broker := .Values.mqtt.broker | default "" }}
+{{- if .Values.networkPolicy.mqtt.port }}
+{{- .Values.networkPolicy.mqtt.port }}
+{{- else if regexMatch ":[0-9]+/?$" $broker }}
+{{- regexReplaceAll "^.*:([0-9]+)/?$" $broker "${1}" }}
+{{- else if hasPrefix "ssl://" $broker }}
+{{- 8883 }}
+{{- else }}
+{{- 1883 }}
+{{- end }}
+{{- end }}

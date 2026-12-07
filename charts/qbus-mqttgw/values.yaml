@@ -55,7 +55,38 @@ tmpSizeLimit: 32Mi
 
 # Use the host network, e.g. if controller discovery via broadcast is required.
 # Note: not allowed by the "baseline" and "restricted" Pod Security Standards.
+# The NetworkPolicy is not created when the host network is used, since most network
+# plugins do not apply policies to host network pods.
 hostNetwork: false
+
+# NetworkPolicy restricting the gateway's traffic to the minimum:
+#  - no ingress, except UDP from the controller networks (TFTP firmware uploads)
+#  - egress only to DNS, the MQTT broker and the controller networks
+networkPolicy:
+  enabled: true
+  dns:
+    # Peers serving DNS. Adjust e.g. for NodeLocal DNSCache.
+    to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+        podSelector:
+          matchLabels:
+            k8s-app: kube-dns
+  mqtt:
+    # Peers the broker runs on; empty allows the broker port to any destination.
+    # Example: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: mqtt}}, podSelector: {matchLabels: {app: mosquitto}}}]
+    to: []
+    # Broker port; defaults to the port in mqtt.broker (or 1883 for tcp://, 8883 for ssl://).
+    port: ""
+  controllers:
+    # CIDRs of the networks the Qbus controllers are in, e.g. ["192.168.1.0/24"].
+    # Without any, the gateway cannot reach controllers.
+    cidrs: []
+    # TCP/UDP ports on the controllers; empty allows all ports.
+    ports: []
+  # Additional egress rules (NetworkPolicyEgressRule objects).
+  extraEgress: []
 
 podAnnotations: {}
 podLabels: {}

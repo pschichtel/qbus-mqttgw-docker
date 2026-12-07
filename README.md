@@ -63,6 +63,13 @@ helm install qbus-mqttgw oci://ghcr.io/pschichtel/charts/qbus-mqttgw \
   no capabilities, no privilege escalation, `RuntimeDefault` seccomp), matching the "restricted" Pod Security Standard.
   `hostNetwork` can be enabled if controller discovery needs it, which the "restricted" (and "baseline") standard doesn't allow.
 
+- **Network policy:** enabled by default. It allows no ingress, and egress only to DNS, the MQTT broker port
+  (taken from `mqtt.broker`) and the controller networks. Set `networkPolicy.controllers.cidrs` to the network(s)
+  your Qbus controllers are in; without it the gateway can't reach them. The TCP port the gateway uses to talk to
+  controllers isn't documented, so all ports to those networks are allowed unless you set `networkPolicy.controllers.ports`.
+  UDP ingress from the controller networks is allowed for TFTP firmware uploads. Controller discovery
+  (UDP broadcasts to ports 30718 and 30700) only works with `hostNetwork`, and the policy isn't created then.
+
 See [`charts/qbus-mqttgw/values.yaml`](charts/qbus-mqttgw/values.yaml) for all options.
 
 ## Local run

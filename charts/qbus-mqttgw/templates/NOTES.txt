@@ -6,3 +6,8 @@ Follow the logs with:
 
 WARNING: persistence is disabled, the gateway configuration is lost when the pod is recreated.
 {{- end }}
+{{- if and .Values.networkPolicy.enabled (not .Values.hostNetwork) (not .Values.networkPolicy.controllers.cidrs) }}
+
+WARNING: the NetworkPolicy allows no traffic to Qbus controllers. Set networkPolicy.controllers.cidrs
+to the network(s) your controllers are in.
+{{- end }}
