@@ -2,8 +2,8 @@
 
 # Upstream commit of https://github.com/Qbus-iot/qbus-mqttgw that is packaged.
 # Updated automatically by Renovate (see renovate.json5).
-# renovate: datasource=git-refs packageName=https://github.com/Qbus-iot/qbus-mqttgw branch=main
-ARG QBUS_MQTTGW_COMMIT=53548086bb55f1a62f23104c15d2a3a9667795a9
+# renovate: datasource=git-refs packageName=https://github.com/Qbus-iot/qbus-mqttgw branch=beta
+ARG QBUS_MQTTGW_COMMIT=5b2d49f742597d359bb318d5f8c54c273e0a05e9
 
 # ---------------------------------------------------------------------------
 # Fetch upstream at the pinned commit and pick the binary for the target arch.
@@ -70,7 +70,7 @@ RUN target-gcc -O2 -Wall -Wextra -Werror -shared -fPIC -o /discovery-unicast.so 
 FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 ARG QBUS_MQTTGW_COMMIT
 
-# libcrypt1/libstdc++6: linked by the gateway binary
+# libstdc++6: linked by the gateway binary; libcrypt1: only needed by upstream main builds
 # bash, tftp-hpa: used by puttftp.sh for firmware uploads to controllers
 # iproute2, net-tools, iputils-ping, unzip, wget, ca-certificates: shelled out to by the gateway
 RUN <<EOF

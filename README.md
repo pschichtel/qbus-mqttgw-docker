@@ -3,10 +3,9 @@
 Unofficial multi-arch container image and Helm chart for the [Qbus MQTT gateway](https://github.com/Qbus-iot/qbus-mqttgw),
 built for running in Kubernetes with minimal privileges.
 
-- **Pinned upstream:** the Dockerfile pins an exact upstream commit (`ARG QBUS_MQTTGW_COMMIT`).
-  Renovate opens (and automerges once CI passes) a PR whenever upstream `main` moves.
-- **Platforms:** `linux/amd64`, `linux/386`, `linux/arm/v7` (what upstream `main` ships).
-  arm64 nodes that can run 32-bit code (e.g. Raspberry Pi 4/5) pull the `arm/v7` variant automatically.
+- **Pinned upstream:** the Dockerfile pins an exact upstream commit (`ARG QBUS_MQTTGW_COMMIT`) of the `beta` branch.
+  Renovate opens (and automerges once CI passes) a PR whenever upstream `beta` moves.
+- **Platforms:** `linux/amd64`, `linux/arm64`, `linux/386`, `linux/arm/v7` (what upstream `beta` ships).
 - **Hardened:** runs as uid/gid `10001`, works with a read-only root filesystem, all capabilities dropped,
   `allowPrivilegeEscalation: false` and the `RuntimeDefault` seccomp profile (Pod Security Standard "restricted").
 
@@ -96,12 +95,13 @@ docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
   ghcr.io/pschichtel/qbus-mqttgw:latest
 ```
 
-## Following upstream `beta` instead
+## Upstream branch
 
-Upstream's `beta` branch ships newer binaries including native arm64. To track it, change `branch=main` to
-`branch=beta` in the `# renovate:` comment in the Dockerfile, set `QBUS_MQTTGW_COMMIT` to the current
-`beta` head, and add `linux/arm64` to `PLATFORMS` in `.github/workflows/build.yml`. The Dockerfile handles both
-upstream layouts.
+The image tracks upstream's `beta` branch. Its binaries are newer than `main`'s (2026 vs. 2022), expose more
+outputs, add native arm64, and are the same binaries the Home Assistant add-on ships. To follow `main` instead,
+change `branch=beta` to `branch=main` in the `# renovate:` comment in the Dockerfile, set `QBUS_MQTTGW_COMMIT` to the
+current `main` head, and remove `linux/arm64` from `PLATFORMS` in `.github/workflows/build.yml`. The Dockerfile
+handles both upstream layouts.
 
 ## Setup notes
 

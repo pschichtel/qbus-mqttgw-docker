@@ -12,9 +12,9 @@ permissions:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: qbus-mqttgw
-  # Upstream main ships arm (armhf), x86 and x64 binaries. If you switch to a branch
-  # that also ships arm64 (e.g. upstream "beta"), add linux/arm64 here.
-  PLATFORMS: linux/amd64,linux/386,linux/arm/v7
+  # Upstream beta ships arm (armhf), arm64, x86 and x64 binaries. Upstream main has no arm64;
+  # drop linux/arm64 when switching back to main.
+  PLATFORMS: linux/amd64,linux/arm64,linux/386,linux/arm/v7
   CHART_DIR: charts/qbus-mqttgw
   # renovate: datasource=github-releases depName=helm/helm
   HELM_VERSION: v4.3.2
