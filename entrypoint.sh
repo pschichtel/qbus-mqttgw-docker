@@ -48,6 +48,9 @@ if [[ -e "${storage}/fw" && ! -L "${storage}/fw" ]]; then
 fi
 ln -sfn /opt/qbus/fw "${storage}/fw"
 
+# The gateway runs <storagedir>/puttftp to upload XPort firmware to controllers.
+ln -sfn /opt/qbus/puttftp "${storage}/puttftp"
+
 exec /opt/qbus/qbusMqttGw \
   -storagedir="${storage}" \
   -logtostderr=true \
