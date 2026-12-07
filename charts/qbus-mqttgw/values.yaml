@@ -34,6 +34,12 @@ gateway:
   # Additional command line flags for qbusMqttGw.
   extraArgs: []
 
+# IPv4 addresses of the Qbus controllers. The gateway normally finds controllers by
+# broadcasting, which only reaches controllers in the same L2 network. Controllers listed
+# here are discovered by unicast instead, so they can be in any routed network.
+# Example: ["192.168.20.10"]
+controllers: []
+
 # Additional environment variables for the gateway container.
 extraEnv: []
 
@@ -80,10 +86,11 @@ networkPolicy:
     # Broker port; defaults to the port in mqtt.broker (or 1883 for tcp://, 8883 for ssl://).
     port: ""
   controllers:
-    # CIDRs of the networks the Qbus controllers are in, e.g. ["192.168.1.0/24"].
-    # Without any, the gateway cannot reach controllers.
+    # Additional CIDRs controller traffic is allowed to, e.g. ["192.168.20.0/24"].
+    # The addresses in .Values.controllers are always allowed.
     cidrs: []
     # TCP/UDP ports on the controllers; empty allows all ports.
+    # Discovery (UDP 30718 and 30700) is always allowed.
     ports: []
   # Additional egress rules (NetworkPolicyEgressRule objects).
   extraEgress: []

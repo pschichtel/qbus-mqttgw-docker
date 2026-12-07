@@ -1,3 +1,4 @@
 *
 !entrypoint.sh
 !healthcheck.sh
+!shim/discovery-unicast.c

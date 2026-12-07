@@ -95,3 +95,17 @@ else the scheme default (8883 for ssl://, 1883 otherwise)
 {{- 1883 }}
 {{- end }}
 {{- end }}
+
+{{/*
+NetworkPolicy peers for the Qbus controllers: .Values.controllers as /32 plus networkPolicy.controllers.cidrs
+*/}}
+{{- define "qbus-mqttgw.controllerPeers" -}}
+{{- range .Values.controllers }}
+- ipBlock:
+    cidr: {{ printf "%s/32" . | quote }}
+{{- end }}
+{{- range .Values.networkPolicy.controllers.cidrs }}
+- ipBlock:
+    cidr: {{ . | quote }}
+{{- end }}
+{{- end }}

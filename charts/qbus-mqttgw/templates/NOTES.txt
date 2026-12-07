@@ -6,8 +6,13 @@ Follow the logs with:
 
 WARNING: persistence is disabled, the gateway configuration is lost when the pod is recreated.
 {{- end }}
-{{- if and .Values.networkPolicy.enabled (not .Values.hostNetwork) (not .Values.networkPolicy.controllers.cidrs) }}
+{{- if and (not .Values.controllers) (not .Values.hostNetwork) }}
 
-WARNING: the NetworkPolicy allows no traffic to Qbus controllers. Set networkPolicy.controllers.cidrs
-to the network(s) your controllers are in.
+WARNING: no controllers configured. Broadcast discovery only finds controllers in the pod's own L2
+network, which is usually not your controllers' network. Set controllers to their IPv4 addresses.
+{{- end }}
+{{- if and .Values.networkPolicy.enabled (not .Values.hostNetwork) (not .Values.controllers) (not .Values.networkPolicy.controllers.cidrs) }}
+
+WARNING: the NetworkPolicy allows no traffic to Qbus controllers. Set controllers (or
+networkPolicy.controllers.cidrs).
 {{- end }}

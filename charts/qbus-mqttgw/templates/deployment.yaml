@@ -74,6 +74,10 @@ spec:
                   name: {{ $secretName }}
                   key: {{ .Values.mqtt.existingSecretKeys.password }}
             {{- end }}
+            {{- with .Values.controllers }}
+            - name: QBUS_DISCOVERY_TARGETS
+              value: {{ join "," . | quote }}
+            {{- end }}
             {{- with .Values.gateway.timezone }}
             - name: TZ
               value: {{ . | quote }}

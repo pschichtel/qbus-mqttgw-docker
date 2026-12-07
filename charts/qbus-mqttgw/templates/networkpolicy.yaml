@@ -1,5 +1,6 @@
 {{- if and .Values.networkPolicy.enabled (not .Values.hostNetwork) }}
 {{- $np := .Values.networkPolicy }}
+{{- $controllerPeers := include "qbus-mqttgw.controllerPeers" . | trim }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -13,14 +14,11 @@ spec:
   policyTypes:
     - Ingress
     - Egress
-  {{- with $np.controllers.cidrs }}
+  {{- if $controllerPeers }}
   ingress:
     # TFTP firmware uploads: controllers answer from a new port, which is not a reply to the original flow
     - from:
-        {{- range . }}
-        - ipBlock:
-            cidr: {{ . | quote }}
-        {{- end }}
+        {{- $controllerPeers | nindent 8 }}
       ports:
         - protocol: UDP
   {{- else }}
@@ -46,15 +44,17 @@ spec:
       to:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-    {{- with $np.controllers.cidrs }}
+    {{- if $controllerPeers }}
     # Qbus controllers
     - to:
-        {{- range . }}
-        - ipBlock:
-            cidr: {{ . | quote }}
-        {{- end }}
+        {{- $controllerPeers | nindent 8 }}
       {{- with $np.controllers.ports }}
       ports:
+        # discovery
+        - protocol: UDP
+          port: 30718
+        - protocol: UDP
+          port: 30700
         {{- range . }}
         - protocol: TCP
           port: {{ . }}

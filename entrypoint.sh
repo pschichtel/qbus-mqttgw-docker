@@ -6,6 +6,9 @@
 #   FLAGS_mqttuser      MQTT username
 #   FLAGS_mqttpassword  MQTT password
 #   FLAGS_serial        gateway serial/id (default: QBUSMQTTGW)
+#   QBUS_DISCOVERY_TARGETS
+#                       controller IPv4 addresses (comma separated) to discover by unicast
+#                       instead of broadcast, for controllers outside the local L2 network
 # Any extra arguments are passed on to qbusMqttGw unchanged.
 set -euo pipefail
 
@@ -19,6 +22,20 @@ fi
 if [[ -z "${FLAGS_mqttbroker:-}" ]] && [[ " $* " != *mqttbroker* ]]; then
   echo "error: no MQTT broker configured, set FLAGS_mqttbroker (e.g. tcp://mosquitto:1883)" >&2
   exit 1
+fi
+
+# Unicast discovery: the shim turns the gateway's discovery broadcasts into unicast
+# datagrams to the given controller addresses (see shim/discovery-unicast.c).
+if [[ -n "${QBUS_DISCOVERY_TARGETS:-}" ]]; then
+  ipv4='^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$'
+  for target in ${QBUS_DISCOVERY_TARGETS//,/ }; do
+    if [[ ! "${target}" =~ ${ipv4} ]]; then
+      echo "error: invalid address in QBUS_DISCOVERY_TARGETS: '${target}' (expected IPv4 addresses)" >&2
+      exit 1
+    fi
+  done
+  echo "unicast controller discovery: ${QBUS_DISCOVERY_TARGETS}"
+  export LD_PRELOAD="/opt/qbus/discovery-unicast.so${LD_PRELOAD:+:${LD_PRELOAD}}"
 fi
 
 # config backups (/ubieroot is a symlink into the data volume)

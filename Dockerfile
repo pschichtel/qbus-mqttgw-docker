@@ -42,6 +42,30 @@ chmod -R a+rX,go-w "${out}"
 EOF
 
 # ---------------------------------------------------------------------------
+# Cross-compile the unicast discovery shim (shim/discovery-unicast.c) for the
+# target arch. Runs on the build platform, no emulation needed.
+# ---------------------------------------------------------------------------
+FROM --platform=$BUILDPLATFORM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS shim
+ARG TARGETARCH
+RUN <<EOF
+set -eu
+case "${TARGETARCH}" in
+  amd64) debarch=amd64 triplet=x86_64-linux-gnu ;;
+  386)   debarch=i386  triplet=i686-linux-gnu ;;
+  arm)   debarch=armhf triplet=arm-linux-gnueabihf ;;
+  arm64) debarch=arm64 triplet=aarch64-linux-gnu ;;
+  *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;;
+esac
+dpkg --add-architecture "${debarch}"
+apt-get update
+apt-get install -y --no-install-recommends binutils "gcc-$(echo "${triplet}" | tr _ -)" "libc6-dev:${debarch}"
+rm -rf /var/lib/apt/lists/*
+ln -s "$(command -v "${triplet}-gcc")" /usr/local/bin/target-gcc
+EOF
+COPY shim/discovery-unicast.c /src/
+RUN target-gcc -O2 -Wall -Wextra -Werror -shared -fPIC -o /discovery-unicast.so /src/discovery-unicast.c
+
+# ---------------------------------------------------------------------------
 # Runtime image
 # ---------------------------------------------------------------------------
 FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
@@ -71,6 +95,7 @@ ln -s /data/ubieroot /ubieroot
 EOF
 
 COPY --from=upstream /out/ /
+COPY --from=shim --chmod=0644 /discovery-unicast.so /opt/qbus/discovery-unicast.so
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/qbus-mqttgw
 COPY --chmod=0755 healthcheck.sh /usr/local/bin/qbus-mqttgw-healthcheck
 
