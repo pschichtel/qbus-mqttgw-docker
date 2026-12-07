@@ -14,6 +14,14 @@
         "# renovate: datasource=(?<datasource>git-refs) packageName=(?<packageName>\\S+) branch=(?<currentValue>\\S+)\\s+ARG QBUS_MQTTGW_COMMIT=(?<currentDigest>[0-9a-f]{40})"
       ],
       "depNameTemplate": "qbus-mqttgw"
+    },
+    {
+      "customType": "regex",
+      "description": "Tool versions annotated with renovate comments in workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+[A-Z_]+: (?<currentValue>\\S+)"
+      ]
     }
   ],
   "packageRules": [

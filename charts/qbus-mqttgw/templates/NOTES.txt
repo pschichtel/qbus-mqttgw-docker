@@ -1,0 +1,8 @@
+The Qbus MQTT gateway "{{ .Values.gateway.serial }}" connects to {{ .Values.mqtt.broker }}.
+
+Follow the logs with:
+  kubectl --namespace {{ .Release.Namespace }} logs -f deployment/{{ include "qbus-mqttgw.fullname" . }}
+{{- if not .Values.persistence.enabled }}
+
+WARNING: persistence is disabled, the gateway configuration is lost when the pod is recreated.
+{{- end }}

@@ -1,0 +1,15 @@
+apiVersion: v2
+name: qbus-mqttgw
+description: Qbus MQTT gateway (unofficial), connects Qbus CTD controllers to an external MQTT broker
+type: application
+home: https://github.com/Qbus-iot/qbus-mqttgw
+sources:
+  - https://github.com/Qbus-iot/qbus-mqttgw
+keywords:
+  - qbus
+  - mqtt
+  - home-automation
+# Major/minor are maintained manually. CI publishes <major>.<minor>.<number of commits>
+# and sets appVersion to the matching container image tag.
+version: 0.1.0
+appVersion: "dev"

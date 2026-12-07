@@ -1,0 +1,72 @@
+# Default values for qbus-mqttgw.
+
+image:
+  # Set to the published image by CI when the chart is packaged.
+  repository: ghcr.io/OWNER/REPO
+  pullPolicy: IfNotPresent
+  # Overrides the image tag. Defaults to the chart appVersion.
+  tag: ""
+  # Optional image digest (sha256:...). Takes precedence over the tag when set.
+  digest: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Connection to the (externally provided) MQTT broker.
+mqtt:
+  # Broker URL, e.g. tcp://mosquitto.mqtt.svc.cluster.local:1883 (required)
+  broker: ""
+  # Credentials; leave empty for anonymous access.
+  username: ""
+  password: ""
+  # Use an existing secret for the credentials instead of username/password above.
+  existingSecret: ""
+  existingSecretKeys:
+    username: username
+    password: password
+
+gateway:
+  # Gateway id reported to MQTT. Must be unique per broker.
+  serial: QBUSMQTTGW
+  # Timezone (TZ), e.g. Europe/Brussels. Empty means UTC.
+  timezone: ""
+  # Additional command line flags for qbusMqttGw.
+  extraArgs: []
+
+# Additional environment variables for the gateway container.
+extraEnv: []
+
+persistence:
+  # Persist the gateway storage (/data). If disabled, an emptyDir is used and the
+  # controller configuration is lost when the pod is recreated.
+  enabled: true
+  # Use an existing PersistentVolumeClaim instead of creating one.
+  existingClaim: ""
+  # Storage class of the created claim. "-" sets an empty storageClassName.
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 128Mi
+  annotations: {}
+
+# Size limit of the in-memory /tmp volume.
+tmpSizeLimit: 32Mi
+
+# Use the host network, e.g. if controller discovery via broadcast is required.
+# Note: not allowed by the "baseline" and "restricted" Pod Security Standards.
+hostNetwork: false
+
+podAnnotations: {}
+podLabels: {}
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

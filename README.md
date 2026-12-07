@@ -1,6 +1,6 @@
-# qbus-mqttgw container image
+# qbus-mqttgw container image and Helm chart
 
-Unofficial multi-arch container image for the [Qbus MQTT gateway](https://github.com/Qbus-iot/qbus-mqttgw),
+Unofficial multi-arch container image and Helm chart for the [Qbus MQTT gateway](https://github.com/Qbus-iot/qbus-mqttgw),
 built for running in Kubernetes with minimal privileges.
 
 - **Pinned upstream:** the Dockerfile pins an exact upstream commit (`ARG QBUS_MQTTGW_COMMIT`).
@@ -16,7 +16,7 @@ built for running in Kubernetes with minimal privileges.
 | --- | --- |
 | `latest` | latest build of `main` |
 | `<upstream-short-sha>` | latest build for that upstream commit |
-| `<upstream-short-sha>-sha-<repo-short-sha>` | immutable build of a specific commit of this repo |
+| `<upstream-short-sha>-<repo-short-sha>` | immutable build of a specific commit of this repo (used as chart `appVersion`) |
 
 ## Configuration
 
@@ -42,7 +42,28 @@ Additional `qbusMqttGw` flags can be passed as container args.
 The firmware files shipped with the image are linked into `/data/fw` on every start, and the gateway's
 hardcoded `/ubieroot` (config backups) points to `/data/ubieroot`.
 
-See [`deploy/kubernetes.yaml`](deploy/kubernetes.yaml) for a complete example.
+## Helm chart
+
+The chart is published as an OCI artifact next to the image:
+
+```sh
+helm install qbus-mqttgw oci://ghcr.io/OWNER/charts/qbus-mqttgw \
+  --namespace qbus --create-namespace \
+  --set mqtt.broker=tcp://mosquitto.mqtt.svc.cluster.local:1883 \
+  --set mqtt.existingSecret=qbus-mqtt-credentials
+```
+
+- **Versions:** the chart version is `<major>.<minor>.<commit count>` (major/minor from `Chart.yaml`), and
+  `appVersion` is the immutable image tag built from the same commit. By default the chart deploys exactly that tag.
+- **MQTT:** the broker is not part of the chart. Set `mqtt.broker` (required) and either
+  `mqtt.username`/`mqtt.password` or `mqtt.existingSecret` (keys configurable via `mqtt.existingSecretKeys`).
+- **Persistence:** creates a PVC by default; use `persistence.existingClaim` for an existing one, or
+  `persistence.enabled=false` for an `emptyDir` (the gateway configuration is then lost when the pod is recreated).
+- **Security:** the pod and container security contexts are fixed (non-root, read-only root filesystem,
+  no capabilities, no privilege escalation, `RuntimeDefault` seccomp), matching the "restricted" Pod Security Standard.
+  `hostNetwork` can be enabled if controller discovery needs it, which the "restricted" (and "baseline") standard doesn't allow.
+
+See [`charts/qbus-mqttgw/values.yaml`](charts/qbus-mqttgw/values.yaml) for all options.
 
 ## Local run
 
@@ -63,5 +84,5 @@ upstream layouts.
 ## Setup notes
 
 - Enable Renovate for the repository (GitHub app). For automerge to work, allow auto-merge in the repo
-  settings and mark the `build` check as required in branch protection.
-- After the first push, set the GHCR package visibility (it defaults to private).
+  settings and mark the `image` and `chart` checks as required in branch protection.
+- After the first push, set the visibility of the GHCR packages (image and `charts/qbus-mqttgw`); they default to private.

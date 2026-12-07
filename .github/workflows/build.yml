@@ -14,18 +14,26 @@ env:
   # Upstream main ships arm (armhf), x86 and x64 binaries. If you switch to a branch
   # that also ships arm64 (e.g. upstream "beta"), add linux/arm64 here.
   PLATFORMS: linux/amd64,linux/386,linux/arm/v7
+  CHART_DIR: charts/qbus-mqttgw
+  # renovate: datasource=github-releases depName=helm/helm
+  HELM_VERSION: v4.3.2
+  # images and charts are only published from the default branch
+  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch }}
 
 jobs:
-  build:
+  image:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+    outputs:
+      image: ${{ steps.info.outputs.image }}
+      version: ${{ steps.info.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Determine image name and upstream commit
+      - name: Determine image name and version
         id: info
         run: |
           commit="$(sed -n 's/^ARG QBUS_MQTTGW_COMMIT=\([0-9a-f]\{40\}\)$/\1/p' Dockerfile)"
@@ -35,6 +43,8 @@ jobs:
           fi
           echo "upstream-commit=${commit}" >> "$GITHUB_OUTPUT"
           echo "upstream-short=${commit::7}" >> "$GITHUB_OUTPUT"
+          # immutable version: <upstream commit>-<commit of this repository>
+          echo "version=${commit::7}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "image=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
@@ -44,7 +54,7 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
+        if: env.PUBLISH == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
@@ -59,12 +69,12 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ steps.info.outputs.upstream-short }},enable={{is_default_branch}}
-            type=sha,prefix=${{ steps.info.outputs.upstream-short }}-,enable={{is_default_branch}}
+            type=raw,value=${{ steps.info.outputs.version }},enable={{is_default_branch}}
             type=ref,event=pr
           labels: |
             org.opencontainers.image.title=qbus-mqttgw
             org.opencontainers.image.description=Qbus MQTT gateway (unofficial container image)
-            org.opencontainers.image.version=${{ steps.info.outputs.upstream-short }}
+            org.opencontainers.image.version=${{ steps.info.outputs.version }}
             io.qbus.mqttgw.upstream.source=https://github.com/Qbus-iot/qbus-mqttgw
             io.qbus.mqttgw.upstream.revision=${{ steps.info.outputs.upstream-commit }}
 
@@ -73,7 +83,7 @@ jobs:
         with:
           context: .
           platforms: ${{ env.PLATFORMS }}
-          push: ${{ github.event_name != 'pull_request' }}
+          push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
@@ -81,3 +91,55 @@ jobs:
           sbom: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  chart:
+    runs-on: ubuntu-latest
+    needs: image
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # commit count is used as chart patch version
+
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Prepare chart
+        id: chart
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+          APP_VERSION: ${{ needs.image.outputs.version }}
+        run: |
+          base="$(sed -n 's/^version: *\([0-9]*\.[0-9]*\)\.[0-9]*$/\1/p' "${CHART_DIR}/Chart.yaml")"
+          if [ -z "${base}" ]; then
+            echo "could not determine chart version from Chart.yaml" >&2
+            exit 1
+          fi
+          echo "version=${base}.$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+          echo "app-version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "repository=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/charts" >> "$GITHUB_OUTPUT"
+          sed -i "s|^  repository: ghcr.io/OWNER/REPO$|  repository: ${IMAGE}|" "${CHART_DIR}/values.yaml"
+          grep -q "^  repository: ${IMAGE}$" "${CHART_DIR}/values.yaml"
+
+      - name: Lint chart
+        run: |
+          helm lint "${CHART_DIR}" --strict --set mqtt.broker=tcp://mqtt:1883
+          helm template test "${CHART_DIR}" --set mqtt.broker=tcp://mqtt:1883 > /dev/null
+
+      - name: Package chart
+        run: |
+          helm package "${CHART_DIR}" \
+            --version "${{ steps.chart.outputs.version }}" \
+            --app-version "${{ steps.chart.outputs.app-version }}" \
+            --destination dist
+
+      - name: Push chart
+        if: env.PUBLISH == 'true'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login "${REGISTRY}" --username "${{ github.actor }}" --password-stdin
+          helm push dist/*.tgz "oci://${{ steps.chart.outputs.repository }}"
